@@ -1,0 +1,28 @@
+:root{--bg:#f6f5f1;--ink:#1d1d1b;--mute:#6b6a64;--line:#d9d6cc;--card:#fff;--accent:#0f5c4d;--accent-ink:#fff;--warn:#a3301f}
+@media(prefers-color-scheme:dark){:root{--bg:#161715;--ink:#ecebe5;--mute:#9a988f;--line:#33342f;--card:#1f201d;--accent:#5fc4a8;--accent-ink:#0b1f19;--warn:#ff8b77}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 64px}
+h1{font:700 1.9rem/1.15 Georgia,"Times New Roman",serif;margin:0 0 4px}
+h2{font:700 1.1rem Georgia,serif;margin:28px 0 8px;padding-bottom:6px;border-bottom:2px solid var(--ink)}
+label{display:block;font-size:.85rem;color:var(--mute);margin-bottom:2px}
+input,textarea{width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px}
+input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.row{display:grid;gap:8px;grid-template-columns:90px 1fr 110px 36px;margin-bottom:8px;align-items:start}
+.row.cast{grid-template-columns:1fr 1fr 110px 36px}
+@media(max-width:560px){.row,.row.cast{grid-template-columns:1fr 1fr}.row input:nth-child(2),.row.cast input:nth-child(2){grid-column:1/-1;order:3}}
+button{font:inherit;cursor:pointer;border-radius:6px;border:1px solid var(--ink);background:transparent;color:var(--ink);padding:8px 14px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button.x{padding:8px 0;border-color:var(--line);color:var(--mute)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#msg{min-height:1.4em;margin-top:10px;font-size:.9rem}.err{color:var(--warn)}
+.call{display:flex;align-items:baseline;gap:12px;margin:16px 0 0;padding:14px 16px;background:var(--accent);color:var(--accent-ink);border-radius:8px}
+.call b{font:700 2.4rem/1 Georgia,serif;font-variant-numeric:tabular-nums}
+.meta{color:var(--mute);margin:2px 0}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:64px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.tl time{font-weight:700;font-variant-numeric:tabular-nums}
+.tl .kind{font-size:.8rem;color:var(--mute)}
+.notes{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+@media print{body{background:#fff;color:#000}.bar,.noprint{display:none!important}.call{background:#fff;color:#000;border:2px solid #000}main{padding:0}}

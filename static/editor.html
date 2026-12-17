@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Call sheet editor</title><link rel="stylesheet" href="/static/style.css">
+</head><body><main>
+<h1>Call sheet</h1><p class="meta">Fill in the shoot day, save, then share the link. Anyone with the link sees the sheet; only this browser can edit it.</p>
+
+<h2>Shoot day</h2>
+<div class="grid">
+  <div><label for="title">Title</label><input id="title" placeholder="Day 3 – Kitchen & rooftop"></div>
+  <div><label for="date">Date</label><input id="date" type="date"></div>
+  <div><label for="location">Location</label><input id="location" placeholder="Fort Kochi, Kerala"></div>
+  <div><label for="general_call">General call</label><input id="general_call" type="time" value="07:00"></div>
+</div>
+<div style="margin-top:10px"><label for="notes">Notes</label><textarea id="notes" rows="2" placeholder="Parking, meals, weather plan…"></textarea></div>
+
+<h2>Scenes</h2><div id="scenes"></div>
+<button id="addScene">Add scene</button>
+
+<h2>Cast</h2><div id="cast"></div>
+<button id="addCast">Add cast member</button>
+
+<h2>Paste a scene list</h2>
+<label for="paste">One line per scene or actor. Use CAST and SCENES headings if you like.</label>
+<textarea id="paste" rows="5" placeholder="SCENES&#10;Sc 12 - INT. KITCHEN - Maya argues with Dev - 9:30am&#10;CAST&#10;Maya Rao as Priya 07:30"></textarea>
+<div class="bar"><button id="fill">Fill sheet from text</button></div>
+
+<div class="bar">
+  <button id="save" class="primary">Save call sheet</button>
+  <button id="open" disabled>Open sheet</button>
+  <button id="share" disabled>Share link</button>
+  <button id="new">Start new sheet</button>
+</div>
+<div id="msg" role="status"></div>
+</main>
+<script>
+const $ = s => document.querySelector(s), KEY = "callsheet";
+const blank = () => ({title:"",date:new Date().toISOString().slice(0,10),location:"",general_call:"07:00",notes:"",scenes:[],cast:[]});
+let state = blank(), meta = JSON.parse(localStorage.getItem(KEY) || "null");
+const FIELDS = ["title","date","location","general_call","notes"];
+const COLS = {
+  scenes: [["number","Scene","text"],["description","What happens","text"],["time","Time","time"]],
+  cast:   [["name","Name","text"],["character","Character","text"],["call_time","Call","time"]],
+};
+const say = (t, err) => { const m = $("#msg"); m.textContent = t; m.className = err ? "err" : ""; };
+
+function renderRows(list) {
+  const box = $("#" + list); box.replaceChildren();
+  state[list].forEach((item, i) => {
+    const row = document.createElement("div"); row.className = "row " + (list === "cast" ? "cast" : "");
+    COLS[list].forEach(([k, label, type]) => {
+      const inp = document.createElement("input");
+      inp.type = type; inp.value = item[k] || ""; inp.setAttribute("aria-label", label); inp.placeholder = label;
+      inp.oninput = () => item[k] = inp.value; row.append(inp);
+    });
+    const x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.setAttribute("aria-label", "Remove row");
+    x.onclick = () => { state[list].splice(i, 1); renderRows(list); }; row.append(x); box.append(row);
+  });
+}
+function renderAll() {
+  FIELDS.forEach(f => $("#" + f).value = state[f] || "");
+  renderRows("scenes"); renderRows("cast");
+  $("#open").disabled = $("#share").disabled = !meta;
+}
+FIELDS.forEach(f => $("#" + f).oninput = e => state[f] = e.target.value);
+$("#addScene").onclick = () => { state.scenes.push({number:"",description:"",time:state.general_call}); renderRows("scenes"); };
+$("#addCast").onclick = () => { state.cast.push({name:"",character:"",call_time:state.general_call}); renderRows("cast"); };
+
+function payload() {
+  const gc = state.general_call;
+  return {...state,
+    scenes: state.scenes.filter(s => s.number.trim()).map(s => ({...s, time: s.time || gc})),
+    cast: state.cast.filter(c => c.name.trim()).map(c => ({...c, call_time: c.call_time || gc}))};
+}
+async function save() {
+  say("Saving…");
+  const url = meta ? "/api/sheets/" + meta.id : "/api/sheets";
+  const res = await fetch(url, {method: meta ? "PUT" : "POST",
+    headers: {"Content-Type":"application/json", "X-Edit-Token": meta?.token || ""}, body: JSON.stringify(payload())});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const d = Array.isArray(data.detail) ? data.detail.map(e => e.loc.slice(1).join(" › ") + ": " + e.msg).join("; ") : data.detail;
+    return say("Could not save. " + (d || res.status), true);
+  }
+  if (!meta) { meta = {id: data.id, token: data.edit_token}; localStorage.setItem(KEY, JSON.stringify(meta)); }
+  else { state = data; renderAll(); }
+  $("#open").disabled = $("#share").disabled = false;
+  say("Saved. Time order applied.");
+}
+$("#save").onclick = save;
+$("#open").onclick = () => window.open("/s/" + meta.id, "_blank");
+$("#share").onclick = async () => {
+  const link = location.origin + "/s/" + meta.id;
+  try { if (navigator.share) return await navigator.share({title: state.title || "Call sheet", url: link}); } catch { return; }
+  try { await navigator.clipboard.writeText(link); say("Link copied: " + link); } catch { say("Copy this link: " + link); }
+};
+$("#new").onclick = () => { if (confirm("Start a new sheet? The current one stays available at its link.")) { meta = null; localStorage.removeItem(KEY); state = blank(); renderAll(); say(""); } };
+$("#fill").onclick = async () => {
+  const text = $("#paste").value.trim(); if (!text) return say("Paste some text first.", true);
+  say("Reading…");
+  const res = await fetch("/api/parse", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text, default_time: state.general_call})});
+  if (!res.ok) return say("Could not read that text.", true);
+  const d = await res.json();
+  state.scenes.push(...d.scenes); state.cast.push(...d.cast); renderAll();
+  say(`Added ${d.scenes.length} scenes and ${d.cast.length} cast (${d.source === "ai" ? "read by Claude" : "read by rules"}). Check, then save.`);
+};
+(async () => {
+  if (meta) { const r = await fetch("/api/sheets/" + meta.id); if (r.ok) state = await r.json(); else meta = null; }
+  renderAll();
+})();
+</script></body></html>

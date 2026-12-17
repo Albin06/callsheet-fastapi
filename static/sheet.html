@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Call sheet</title><link rel="stylesheet" href="/static/style.css">
+</head><body><main id="root"><p class="meta">Loading…</p></main>
+<script>
+const root = document.getElementById("root"), id = location.pathname.split("/").pop();
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+(async () => {
+  const res = await fetch("/api/sheets/" + encodeURIComponent(id));
+  if (!res.ok) return root.replaceChildren(el("h1", {}, "Call sheet not found"), el("p", {className: "meta"}, "Check the link with whoever sent it."));
+  const s = await res.json();
+  document.title = s.title + " – call sheet";
+  const date = new Date(s.date + "T00:00").toLocaleDateString(undefined, {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+
+  const items = [
+    ...s.cast.map(c => ({t: c.call_time, k: "Cast call", text: c.name + (c.character ? " as " + c.character : "")})),
+    ...s.scenes.map(x => ({t: x.time, k: "Scene " + x.number, text: x.description || "—"})),
+  ].sort((a, b) => a.t.localeCompare(b.t));
+
+  const kids = [el("h1", {}, s.title), el("p", {className: "meta"}, date)];
+  if (s.location) kids.push(el("p", {className: "meta"}, el("a", {href: "https://maps.google.com/?q=" + encodeURIComponent(s.location), target: "_blank", rel: "noopener"}, s.location)));
+  kids.push(el("div", {className: "call"}, el("b", {}, s.general_call), "General call"));
+  if (s.notes) kids.push(el("h2", {}, "Notes"), el("div", {className: "notes"}, s.notes));
+  kids.push(el("h2", {}, "Schedule"));
+  kids.push(items.length ? el("ol", {className: "tl"}, ...items.map(i => el("li", {}, el("time", {}, i.t), el("div", {}, el("div", {className: "kind"}, i.k), i.text))))
+                         : el("p", {className: "meta"}, "Nothing scheduled yet."));
+  kids.push(el("div", {className: "bar"}, el("button", {onclick: () => window.print()}, "Print or save as PDF")));
+  root.replaceChildren(...kids);
+})();
+</script></body></html>
